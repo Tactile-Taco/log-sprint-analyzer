@@ -2,11 +2,11 @@ import os
 
 LAT_BITS = 39
 ERR_BITS = 19
-CNT_BITS = LAT_BITS + ERR_BITS
+COUNT_BITS = LAT_BITS + ERR_BITS
 LAT_MASK = (1 << LAT_BITS) - 1
 ERR_MASK = (1 << ERR_BITS) - 1
 ERR_STEP = 1 << LAT_BITS
-CNT_STEP = 1 << CNT_BITS
+COUNT_STEP = 1 << COUNT_BITS
 
 
 def main():
@@ -85,9 +85,9 @@ def main():
                     tot += int_(line[plen + 4:])
                     run += 1
                 else:
-                    d[svc] = tot + (err << LAT_BITS) + (run << CNT_BITS)
+                    d[svc] = tot + (err << LAT_BITS) + (run << COUNT_BITS)
                     n, c, l = sp(line, b" ")
-                    v = int_(l) + CNT_STEP
+                    v = int_(l) + COUNT_STEP
                     if c[0] == 53:
                         v += ERR_STEP
                     try:
@@ -98,7 +98,7 @@ def main():
                         d[n] = old + v
                     for line in bio:
                         n, c, l = sp(line, b" ")
-                        v = int_(l) + CNT_STEP
+                        v = int_(l) + COUNT_STEP
                         if c[0] == 53:
                             v += ERR_STEP
                         try:
@@ -109,8 +109,8 @@ def main():
                             d[n] = old + v
                     break
             else:
-                d[svc] = tot + (err << LAT_BITS) + (run << CNT_BITS)
-            rows = [(-((v >> LAT_BITS) & ERR_MASK), n, v >> CNT_BITS, v & LAT_MASK) for n, v in d.items()]
+                d[svc] = tot + (err << LAT_BITS) + (run << COUNT_BITS)
+            rows = [(-((v >> LAT_BITS) & ERR_MASK), n, v >> COUNT_BITS, v & LAT_MASK) for n, v in d.items()]
             done = True
         if not done:
             f.seek(start)
@@ -119,7 +119,7 @@ def main():
             sp = bytes.split
             for line in f:
                 n, c, l = sp(line, b" ")
-                v = int_(l) + CNT_STEP
+                v = int_(l) + COUNT_STEP
                 if c[0] == 53:
                     v += ERR_STEP
                 try:
@@ -128,7 +128,7 @@ def main():
                     d[n] = v
                 else:
                     d[n] = old + v
-            rows = [(-((v >> LAT_BITS) & ERR_MASK), n, v >> CNT_BITS, v & LAT_MASK) for n, v in d.items()]
+            rows = [(-((v >> LAT_BITS) & ERR_MASK), n, v >> COUNT_BITS, v & LAT_MASK) for n, v in d.items()]
     f.close()
     if repeated:
         rows = [(-v[1], n, v[0], v[2]) for n, v in d.items()]
