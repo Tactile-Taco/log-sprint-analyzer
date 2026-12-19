@@ -5,7 +5,7 @@ def main():
     ind = os.environ.get("MAKEFUN_INPUT_DIR") or "/input"
     outd = os.environ.get("MAKEFUN_OUTPUT_DIR") or "/output"
     name = os.listdir(ind)[0]
-    f = open(ind + "/" + name, "rb", buffering=1 << 20)
+    f = open(ind + "/" + name, "rb", buffering=1 << 23)
     f.readline()
     d = {}
     int_ = int
