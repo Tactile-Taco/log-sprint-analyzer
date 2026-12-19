@@ -7,21 +7,47 @@ def main():
     name = os.listdir(ind)[0]
     f = open(ind + "/" + name, "rb", buffering=1 << 23)
     f.readline()
-    d = {}
-    int_ = int
-    sp = bytes.split
-    for line in f:
-        n, c, l = sp(line, b" ")
-        lat = int_(l)
-        e = c[0] == 53
-        try:
-            v = d[n]
-        except KeyError:
-            d[n] = [1, e, lat]
-            continue
-        v[0] += 1
-        v[1] += e
-        v[2] += lat
+    start = f.tell()
+    head = []
+    for _ in range(512):
+        line = f.readline()
+        if not line:
+            break
+        head.append(line)
+    if len(head) >= 32 and len(set(head)) + 2 < len(head):
+        from collections import Counter
+        f.seek(start)
+        d = {}
+        int_ = int
+        sp = bytes.split
+        for line, mult in Counter(f).items():
+            n, c, l = sp(line, b" ")
+            lat = int_(l) * mult
+            e = (c[0] == 53) * mult
+            v = d.get(n)
+            if v is None:
+                d[n] = [mult, e, lat]
+            else:
+                v[0] += mult
+                v[1] += e
+                v[2] += lat
+    else:
+        f.seek(start)
+        d = {}
+        int_ = int
+        sp = bytes.split
+        for line in f:
+            n, c, l = sp(line, b" ")
+            lat = int_(l)
+            e = c[0] == 53
+            try:
+                v = d[n]
+            except KeyError:
+                d[n] = [1, e, lat]
+                continue
+            v[0] += 1
+            v[1] += e
+            v[2] += lat
     f.close()
     rows = [(-v[1], n, v[0], v[2]) for n, v in d.items()]
     rows.sort()
