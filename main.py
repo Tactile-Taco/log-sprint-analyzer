@@ -1,3 +1,5 @@
+import gc
+gc.disable()
 import os
 
 LAT_BITS = 39
@@ -15,7 +17,7 @@ def main():
     ind = os.environ.get("MAKEFUN_INPUT_DIR") or "/input"
     outd = os.environ.get("MAKEFUN_OUTPUT_DIR") or "/output"
     name = os.listdir(ind)[0]
-    f = open(ind + "/" + name, "rb", buffering=1 << 23)
+    f = open(ind + "/" + name, "rb")
     raw = f.read()
     f.close()
     bio = __import__("io").BytesIO(raw)
@@ -30,14 +32,21 @@ def main():
         head.append(line)
     repeated = len(head) >= 32 and len(set(head)) + 2 < len(head)
     int_ = int
-    sp = bytes.split
     inc = INC
     if repeated:
-        from collections import Counter
-        bio.seek(start)
+        try:
+            from _collections import _count_elements
+            bio.seek(start)
+            cnt = {}
+            _count_elements(cnt, bio)
+            items = cnt.items()
+        except ImportError:
+            from collections import Counter
+            bio.seek(start)
+            items = Counter(bio).items()
         d = {}
-        for line, mult in Counter(bio).items():
-            n, c, l = sp(line, b" ", 2)
+        for line, mult in items:
+            n, c, l = line.split(b" ", 2)
             lat = int_(l) * mult
             e = (c[0] == 53) * mult
             v = d.get(n)
@@ -49,14 +58,16 @@ def main():
                 v[2] += lat
     else:
         done = False
-        rows = None
         prefix = None
         if len(head) >= 32:
             cand = head[0][: head[0].find(b" ") + 1]
             if all(line.startswith(cand) for line in head):
                 nrec = int_(header)
                 if raw.count(b"\n" + cand) == nrec:
-                    from operator import itemgetter
+                    try:
+                        from _operator import itemgetter
+                    except ImportError:
+                        from operator import itemgetter
                     errors = raw.count(b"\n" + cand + b"5")
                     lines = raw.split(b"\n")
                     del lines[0]
@@ -85,7 +96,7 @@ def main():
                     run += 1
                 else:
                     d[svc] = tot + (err << LAT_BITS) + (run << COUNT_BITS)
-                    n, c, l = sp(line, b" ", 2)
+                    n, c, l = line.split(b" ", 2)
                     v = int_(l) + inc[c[0]]
                     try:
                         old = d[n]
@@ -94,7 +105,7 @@ def main():
                     else:
                         d[n] = old + v
                     for line in bio:
-                        n, c, l = sp(line, b" ", 2)
+                        n, c, l = line.split(b" ", 2)
                         v = int_(l) + inc[c[0]]
                         try:
                             old = d[n]
@@ -105,14 +116,13 @@ def main():
                     break
             else:
                 d[svc] = tot + (err << LAT_BITS) + (run << COUNT_BITS)
-            rows = [(-((v >> LAT_BITS) & ERR_MASK), n, v >> COUNT_BITS, v & LAT_MASK) for n, v in d.items()]
             done = True
         if not done:
             bio.seek(start)
             d = {}
             it = iter(bio)
             for line in it:
-                n, c, l = sp(line, b" ", 2)
+                n, c, l = line.split(b" ", 2)
                 v = int_(l) + inc[c[0]]
                 try:
                     old = d[n]
@@ -120,11 +130,27 @@ def main():
                     d[n] = v
                 else:
                     d[n] = old + v
-            rows = [(-((v >> LAT_BITS) & ERR_MASK), n, v >> COUNT_BITS, v & LAT_MASK) for n, v in d.items()]
     if repeated:
-        rows = [(-v[1], n, v[0], v[2]) for n, v in d.items()]
-    rows.sort()
-    out = [b"%s %d %d %d" % (n, c0, -e, s) for e, n, c0, s in rows]
+        rows = [(-v[1], n, v) for n, v in d.items()]
+        rows.sort()
+        out = [b"%s %d %d %d" % (n, v[0], -e, v[2]) for e, n, v in rows]
+    else:
+        sh = LAT_BITS
+        em = ERR_MASK
+        cb = COUNT_BITS
+        lm = LAT_MASK
+        buckets = {}
+        for n, v in d.items():
+            e = (v >> sh) & em
+            try:
+                buckets[e].append((n, v))
+            except KeyError:
+                buckets[e] = [(n, v)]
+        out = []
+        for e in sorted(buckets, reverse=True):
+            g = buckets[e]
+            g.sort()
+            out.extend([b"%s %d %d %d" % (n, v >> cb, e, v & lm) for n, v in g])
     with open(outd + "/" + name[:-3] + ".out", "wb") as o:
         o.write(b"\n".join(out))
         if out:
